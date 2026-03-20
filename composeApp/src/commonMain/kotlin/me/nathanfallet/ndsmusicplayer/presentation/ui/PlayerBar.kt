@@ -37,8 +37,12 @@ fun PlayerBar(state: NdsUiState, viewModel: NdsViewModel) {
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             // Row 1: track info
+            val trackDisplayName = state.selectedTrack?.let { sel ->
+                val sdatFilename = state.sdats.getOrNull(sel.sdatIndex)?.path?.substringAfterLast("/")
+                state.trackMappings?.get(sdatFilename)?.get(sel.name) ?: sel.name
+            } ?: ""
             Text(
-                text = state.selectedTrack?.name ?: "",
+                text = trackDisplayName,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -48,7 +52,7 @@ fun PlayerBar(state: NdsUiState, viewModel: NdsViewModel) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                text = state.romInfo?.gameTitle ?: "",
+                text = state.gameTitle,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

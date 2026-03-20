@@ -14,12 +14,14 @@ import me.nathanfallet.ndsmusicplayer.domain.model.LoadProgress
 import me.nathanfallet.ndsmusicplayer.domain.model.PlaybackState
 import me.nathanfallet.ndsmusicplayer.domain.model.TrackSelection
 import me.nathanfallet.ndsmusicplayer.domain.usecase.ConvertTrackUseCase
+import me.nathanfallet.ndsmusicplayer.domain.usecase.FetchTrackMappingsUseCase
 import me.nathanfallet.ndsmusicplayer.domain.usecase.LoadRomUseCase
 
 class NdsViewModel(
     private val loadRomUseCase: LoadRomUseCase,
     private val convertTrackUseCase: ConvertTrackUseCase,
     private val audioPlayer: AudioPlayer,
+    private val fetchTrackMappingsUseCase: FetchTrackMappingsUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(NdsUiState())
@@ -48,11 +50,15 @@ class NdsViewModel(
     private fun collectLoadFlow(flow: Flow<LoadProgress>) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            _uiState.update { it.copy(isRomLoading = true, error = null, romInfo = null, sdats = emptyList()) }
+            _uiState.update { it.copy(isRomLoading = true, error = null, romInfo = null, sdats = emptyList(), trackMappings = null) }
+            var gameCode: String? = null
             try {
                 flow.collect { progress ->
                     when (progress) {
-                        is LoadProgress.Info -> _uiState.update { it.copy(romInfo = progress.romInfo) }
+                        is LoadProgress.Info -> {
+                            _uiState.update { it.copy(romInfo = progress.romInfo) }
+                            gameCode = progress.romInfo.gameCode
+                        }
                         is LoadProgress.SdatFound -> _uiState.update { state ->
                             state.copy(sdats = state.sdats + progress.section)
                         }
@@ -62,6 +68,16 @@ class NdsViewModel(
                 _uiState.update { it.copy(error = e.message ?: "Failed to load ROM") }
             } finally {
                 _uiState.update { it.copy(isRomLoading = false) }
+            }
+            gameCode?.let { code ->
+                viewModelScope.launch {
+                    try {
+                        val result = fetchTrackMappingsUseCase(code)
+                        _uiState.update { it.copy(mappedGameTitle = result?.gameTitle, trackMappings = result?.trackMappings) }
+                    } catch (_: Throwable) {
+                        // Mappings are optional — silently ignore fetch errors
+                    }
+                }
             }
         }
     }
@@ -97,11 +113,14 @@ class NdsViewModel(
         conversionJob = viewModelScope.launch {
             try {
                 val converted = convertTrackUseCase(sdatIndex, trackIndex, loopCount)
-                val romTitle = _uiState.value.romInfo?.gameTitle ?: ""
+                val currentState = _uiState.value
+                val romTitle = currentState.gameTitle
+                val sdatFilename = currentState.sdats.getOrNull(sdatIndex)?.path?.substringAfterLast("/")
+                val displayName = currentState.trackMappings?.get(sdatFilename)?.get(track.name) ?: track.name
                 audioPlayer.play(converted.midiBytes, converted.sf2Bytes) {
                     onTrackCompleted()
                 }
-                audioPlayer.updateNowPlaying(track.name, romTitle)
+                audioPlayer.updateNowPlaying(displayName, romTitle)
                 _uiState.update { it.copy(isConverting = false, playbackState = PlaybackState.PLAYING) }
             } catch (e: Throwable) {
                 if (autoSkipsLeft > 0) {

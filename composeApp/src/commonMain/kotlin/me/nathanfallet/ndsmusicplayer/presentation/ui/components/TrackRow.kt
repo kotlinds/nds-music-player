@@ -33,6 +33,7 @@ fun TrackRow(
     track: TrackInfo,
     isSelected: Boolean,
     isConverting: Boolean,
+    displayName: String? = null,
     subtitle: String = "Vol ${track.volume}",
     onClick: () -> Unit,
 ) {
@@ -87,7 +88,7 @@ fun TrackRow(
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
             Text(
-                text = track.name,
+                text = displayName ?: track.name,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,

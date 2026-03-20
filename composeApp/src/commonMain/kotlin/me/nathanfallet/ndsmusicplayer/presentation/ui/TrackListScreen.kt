@@ -1,5 +1,6 @@
 package me.nathanfallet.ndsmusicplayer.presentation.ui
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -41,11 +42,16 @@ fun TrackListScreen(state: NdsUiState, viewModel: NdsViewModel) {
     state.sdats.indices.forEach { i -> if (!expanded.containsKey(i)) expanded[i] = true }
 
     var query by remember { mutableStateOf("") }
-    val searchResults = remember(query, state.sdats) {
+    val searchResults = remember(query, state.sdats, state.trackMappings) {
         if (query.isBlank()) emptyList()
         else state.sdats.flatMapIndexed { sdatIndex, sdat ->
+            val sdatKey = sdat.path.substringAfterLast("/")
             sdat.tracks
-                .filter { it.name.contains(query, ignoreCase = true) }
+                .filter { track ->
+                    val displayName = state.trackMappings?.get(sdatKey)?.get(track.name)
+                    track.name.contains(query, ignoreCase = true) ||
+                        displayName?.contains(query, ignoreCase = true) == true
+                }
                 .map { track -> Triple(sdatIndex, track.index, track) }
         }
     }
@@ -56,7 +62,7 @@ fun TrackListScreen(state: NdsUiState, viewModel: NdsViewModel) {
                 TopAppBar(
                     title = {
                         Column {
-                            Text(state.romInfo?.gameTitle ?: "")
+                            Text(state.gameTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (state.romInfo?.gameCode?.isNotEmpty() == true) {
                                 Text(
                                     state.romInfo.gameCode,
@@ -126,11 +132,13 @@ fun TrackListScreen(state: NdsUiState, viewModel: NdsViewModel) {
                     val (sdatIndex, trackIndex, track) = item
                     val isSelected = state.selectedTrack?.sdatIndex == sdatIndex &&
                         state.selectedTrack.trackIndex == trackIndex
+                    val sdatKey = state.sdats[sdatIndex].path.substringAfterLast("/")
                     TrackRow(
                         track = track,
                         isSelected = isSelected,
                         isConverting = isSelected && state.isConverting,
-                        subtitle = state.sdats[sdatIndex].path.substringAfterLast("/"),
+                        displayName = state.trackMappings?.get(sdatKey)?.get(track.name),
+                        subtitle = sdatKey,
                         onClick = { viewModel.selectTrack(sdatIndex, trackIndex) },
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -156,6 +164,7 @@ fun TrackListScreen(state: NdsUiState, viewModel: NdsViewModel) {
                                 track = track,
                                 isSelected = isSelected,
                                 isConverting = isSelected && state.isConverting,
+                                displayName = state.trackMappings?.get(sdat.path.substringAfterLast("/"))?.get(track.name),
                                 onClick = { viewModel.selectTrack(sdatIndex, trackIndex) },
                             )
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
