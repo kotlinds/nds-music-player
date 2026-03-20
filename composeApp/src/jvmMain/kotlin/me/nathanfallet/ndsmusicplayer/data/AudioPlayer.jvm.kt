@@ -14,12 +14,18 @@ actual class AudioPlayer {
         val soundbank = MidiSystem.getSoundbank(sf2Bytes.inputStream())
         synth = MidiSystem.getSynthesizer().also { s ->
             s.open()
+            // Release any previously loaded samples before loading new ones
+            // to avoid memory bloat and priority contention in the audio thread
+            s.loadedInstruments.forEach { s.unloadInstrument(it) }
             s.loadAllInstruments(soundbank)
         }
         sequencer = MidiSystem.getSequencer(false).also { seq ->
             seq.open()
             seq.transmitter.receiver = synth!!.receiver
             seq.sequence = MidiSystem.getSequence(midiBytes.inputStream())
+            // Flush the synth render pipeline before the sequencer starts
+            // to reduce the chance of initial buffer underrun / crackling
+            synth!!.channels.forEach { it.allSoundOff() }
             seq.start()
         }
     }

@@ -1,6 +1,7 @@
 package me.nathanfallet.ndsmusicplayer.data
 
 import dev.kotlinds.NarcArchive
+import kotlin.concurrent.Volatile
 import dev.kotlinds.NdsRom
 import dev.kotlinds.SdatArchive
 import kotlinx.coroutines.Dispatchers
@@ -16,9 +17,10 @@ import me.nathanfallet.ndsmusicplayer.domain.repository.NdsRepository
 
 class NdsLoaderImpl : NdsRepository {
 
-    private val sdats = mutableListOf<Pair<String, SdatArchive>>()
-    // SF2 is per-bank — cache by (sdatIndex, bankIndex) so it is only computed once
-    private val sf2Cache = mutableMapOf<Pair<Int, Int>, ByteArray>()
+    // Volatile immutable snapshots — replaced atomically so concurrent reads from
+    // convertTrack always see a consistent, fully-constructed list/map.
+    @Volatile private var sdats: List<Pair<String, SdatArchive>> = emptyList()
+    @Volatile private var sf2Cache: Map<Pair<Int, Int>, ByteArray> = emptyMap()
 
     override fun loadRom(bytes: ByteArray): Flow<LoadProgress> =
         parseRom(bytes).flowOn(Dispatchers.Default)
@@ -30,8 +32,10 @@ class NdsLoaderImpl : NdsRepository {
     }.flowOn(Dispatchers.Default)
 
     private fun parseRom(bytes: ByteArray): Flow<LoadProgress> = flow {
-        sdats.clear()
-        sf2Cache.clear()
+        // Reset — build a local list and publish immutable snapshots as we go
+        val found = mutableListOf<Pair<String, SdatArchive>>()
+        sdats = emptyList()
+        sf2Cache = emptyMap()
 
         val rom = NdsRom.parse(bytes)
         emit(LoadProgress.Info(NdsRomInfo(gameTitle = rom.gameTitle, gameCode = rom.gameCode)))
@@ -40,7 +44,8 @@ class NdsLoaderImpl : NdsRepository {
             when {
                 path.endsWith(".sdat") -> {
                     val archive = SdatArchive.unpack(data)
-                    sdats.add(path to archive)
+                    found.add(path to archive)
+                    sdats = found.toList() // atomic snapshot publish
                     emit(LoadProgress.SdatFound(archive.toSection(path)))
                 }
                 isNarc(data) -> {
@@ -49,7 +54,8 @@ class NdsLoaderImpl : NdsRepository {
                         if (name.endsWith(".sdat")) {
                             val archive = SdatArchive.unpack(inner)
                             val virtualPath = "$path/$name"
-                            sdats.add(virtualPath to archive)
+                            found.add(virtualPath to archive)
+                            sdats = found.toList() // atomic snapshot publish
                             emit(LoadProgress.SdatFound(archive.toSection(virtualPath)))
                         }
                     }
@@ -59,9 +65,13 @@ class NdsLoaderImpl : NdsRepository {
     }
 
     override suspend fun convertTrack(sdatIndex: Int, trackIndex: Int, loopCount: Int): ConvertedTrack {
-        val (_, archive) = sdats[sdatIndex]
+        val snapshot = sdats // local ref — safe even if a new ROM starts loading
+        val (_, archive) = snapshot[sdatIndex]
         val seq = archive.sequences[trackIndex]
-        val sf2 = sf2Cache.getOrPut(sdatIndex to seq.bank) { seq.toSf2(archive) }
+        val cacheKey = sdatIndex to seq.bank
+        val sf2 = sf2Cache[cacheKey] ?: seq.toSf2(archive).also { new ->
+            sf2Cache = sf2Cache + (cacheKey to new) // atomic map replace
+        }
         return ConvertedTrack(
             midiBytes = seq.toMidi(loopCount),
             sf2Bytes = sf2,

@@ -49,7 +49,7 @@ class NdsViewModel(
                         }
                     }
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 _uiState.update { it.copy(error = e.message ?: "Failed to load ROM") }
             } finally {
                 _uiState.update { it.copy(isRomLoading = false) }
@@ -74,7 +74,7 @@ class NdsViewModel(
                 val converted = convertTrackUseCase(sdatIndex, trackIndex, loopCount)
                 audioPlayer.play(converted.midiBytes, converted.sf2Bytes)
                 _uiState.update { it.copy(isConverting = false, playbackState = PlaybackState.PLAYING) }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 _uiState.update { it.copy(isConverting = false, error = e.message ?: "Failed to convert track") }
             }
         }

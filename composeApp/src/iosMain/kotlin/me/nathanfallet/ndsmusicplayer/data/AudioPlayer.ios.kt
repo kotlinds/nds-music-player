@@ -8,6 +8,8 @@ import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
+import platform.AVFAudio.AVAudioSession
+import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.AVFAudio.AVMIDIPlayer
 import platform.Foundation.NSData
 import platform.Foundation.NSError
@@ -23,6 +25,9 @@ actual class AudioPlayer {
 
     actual fun play(midiBytes: ByteArray, sf2Bytes: ByteArray) {
         stop()
+        // Use .playback category so audio is heard even with the silent switch on
+        // and gets full CPU priority from the audio renderer
+        AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback, error = null)
         val tempDir = NSTemporaryDirectory()
         val midiPath = "${tempDir}nds_track.mid"
         val sf2Path = "${tempDir}nds_bank.sf2"
