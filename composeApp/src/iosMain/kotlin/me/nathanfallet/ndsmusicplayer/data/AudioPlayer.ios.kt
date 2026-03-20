@@ -35,31 +35,32 @@ actual class AudioPlayer {
     // Completion block fires on both natural end AND explicit stop() — use a 3-state
     // guard so pause() (which also calls player.stop()) doesn't trigger onCompletion.
     @Volatile private var state = State.IDLE
+    // Incremented each play() so the SF2 temp file gets a unique name, avoiding
+    // conflicts when the previous AVMIDIPlayer hasn't been fully released yet.
+    private var sessionCounter = 0
 
     actual fun play(midiBytes: ByteArray, sf2Bytes: ByteArray, onCompletion: () -> Unit) {
         stop()
         state = State.PLAYING
         AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback, error = null)
 
-        val tempDir = NSTemporaryDirectory()
-        val midiPath = "${tempDir}nds_track.mid"
-        val sf2Path = "${tempDir}nds_bank.sf2"
+        val session = ++sessionCounter
+        val sf2Path = "${NSTemporaryDirectory()}nds_bank_$session.sf2"
 
-        midiBytes.usePinned {
-            NSData.create(bytes = it.addressOf(0), length = midiBytes.size.toULong())
-                .writeToFile(midiPath, atomically = true)
-        }
         sf2Bytes.usePinned {
             NSData.create(bytes = it.addressOf(0), length = sf2Bytes.size.toULong())
                 .writeToFile(sf2Path, atomically = true)
         }
 
-        val midiUrl = NSURL.fileURLWithPath(midiPath)
         val sf2Url = NSURL.fileURLWithPath(sf2Path)
+        val midiData = midiBytes.usePinned {
+            NSData.create(bytes = it.addressOf(0), length = midiBytes.size.toULong())
+        }
 
         memScoped {
             val errorPtr = alloc<ObjCObjectVar<NSError?>>()
-            player = AVMIDIPlayer(contentsOfURL = midiUrl, soundBankURL = sf2Url, error = errorPtr.ptr)
+            // Use data: initializer for MIDI so no temp file is needed for it
+            player = AVMIDIPlayer(data = midiData, soundBankURL = sf2Url, error = errorPtr.ptr)
         }
         player?.prepareToPlay()
         player?.play {
