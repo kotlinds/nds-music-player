@@ -1,5 +1,6 @@
 package me.nathanfallet.ndsmusicplayer.data
 
+import kotlin.concurrent.Volatile
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
@@ -29,9 +30,12 @@ import platform.MediaPlayer.MPRemoteCommandHandlerStatusSuccess
 actual class AudioPlayer {
 
     private var player: AVMIDIPlayer? = null
+    // Guards against the completion block firing on explicit stop/pause
+    @Volatile private var isActive = false
 
     actual fun play(midiBytes: ByteArray, sf2Bytes: ByteArray, onCompletion: () -> Unit) {
         stop()
+        isActive = true
         AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback, error = null)
 
         val tempDir = NSTemporaryDirectory()
@@ -56,9 +60,12 @@ actual class AudioPlayer {
         }
         player?.prepareToPlay()
         player?.play {
-            // Dispatch to main thread so the ViewModel state update is safe
-            NSOperationQueue.mainQueue.addOperationWithBlock {
-                onCompletion()
+            // Guard with isActive so stop/pause don't trigger onCompletion
+            if (isActive) {
+                isActive = false
+                NSOperationQueue.mainQueue.addOperationWithBlock {
+                    onCompletion()
+                }
             }
         }
     }
