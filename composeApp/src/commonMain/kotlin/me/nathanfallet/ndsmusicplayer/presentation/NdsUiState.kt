@@ -13,5 +13,6 @@ data class NdsUiState(
     val playbackState: PlaybackState = PlaybackState.IDLE,
     val isRomLoading: Boolean = false,
     val isConverting: Boolean = false,
-    val error: String? = null,
+    val error: String? = null,       // fatal ROM-level error — hides track list
+    val trackError: String? = null,  // per-track playback error — shown inline
 )

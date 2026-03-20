@@ -77,6 +77,7 @@ class NdsViewModel(
                 selectedTrack = TrackSelection(sdatIndex, trackIndex, track.name),
                 playbackState = PlaybackState.IDLE,
                 isConverting = true,
+                trackError = null,
             )
         }
         conversionJob = viewModelScope.launch {
@@ -89,7 +90,13 @@ class NdsViewModel(
                 audioPlayer.updateNowPlaying(track.name, romTitle)
                 _uiState.update { it.copy(isConverting = false, playbackState = PlaybackState.PLAYING) }
             } catch (e: Throwable) {
-                _uiState.update { it.copy(isConverting = false, error = e.message ?: "Failed to convert track") }
+                _uiState.update {
+                    it.copy(
+                        isConverting = false,
+                        playbackState = PlaybackState.IDLE,
+                        trackError = e.message ?: "Failed to play track",
+                    )
+                }
             }
         }
     }

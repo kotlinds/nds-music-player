@@ -80,7 +80,7 @@ fun PlayerBar(state: NdsUiState, viewModel: NdsViewModel) {
                         )
                     }
                     Text(
-                        "${state.loopCount}×",
+                        state.loopCount.toString(),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.secondary,
                         fontWeight = FontWeight.Bold,
@@ -99,7 +99,7 @@ fun PlayerBar(state: NdsUiState, viewModel: NdsViewModel) {
 
                 // Playback controls — center
                 Row(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(2f),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

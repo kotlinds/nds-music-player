@@ -59,7 +59,9 @@ actual class AudioPlayer {
 
         memScoped {
             val errorPtr = alloc<ObjCObjectVar<NSError?>>()
-            // Use data: initializer for MIDI so no temp file is needed for it
+            // Use data: initializer for MIDI so no temp file is needed for it.
+            // If init returns nil (invalid MIDI data), Kotlin/Native throws NPE which
+            // propagates up to the ViewModel's catch block and shows a trackError.
             player = AVMIDIPlayer(data = midiData, soundBankURL = sf2Url, error = errorPtr.ptr)
         }
         player?.prepareToPlay()
