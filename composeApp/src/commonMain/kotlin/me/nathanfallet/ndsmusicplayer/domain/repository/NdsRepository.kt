@@ -6,5 +6,6 @@ import me.nathanfallet.ndsmusicplayer.domain.model.LoadProgress
 
 interface NdsRepository {
     fun loadRom(bytes: ByteArray): Flow<LoadProgress>
+    fun loadRomFromPath(path: String): Flow<LoadProgress>
     suspend fun convertTrack(sdatIndex: Int, trackIndex: Int, loopCount: Int): ConvertedTrack
 }

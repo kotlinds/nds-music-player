@@ -4,7 +4,9 @@ import SwiftUI
 struct iOSApp: App {
     var body: some Scene {
         DocumentGroup(viewing: NdsDocument.self) { file in
-            NdsDocumentView(document: file.document)
+            if let path = file.fileURL?.path {
+                NdsDocumentView(filePath: path)
+            }
         }
     }
 }

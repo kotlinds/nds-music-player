@@ -3,6 +3,7 @@ package me.nathanfallet.ndsmusicplayer.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,11 +29,19 @@ class NdsViewModel(
     private var conversionJob: Job? = null
 
     fun loadRom(bytes: ByteArray) {
+        collectLoadFlow(loadRomUseCase(bytes))
+    }
+
+    fun loadRomFromPath(path: String) {
+        collectLoadFlow(loadRomUseCase.fromPath(path))
+    }
+
+    private fun collectLoadFlow(flow: Flow<LoadProgress>) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isRomLoading = true, error = null, romInfo = null, sdats = emptyList()) }
             try {
-                loadRomUseCase(bytes).collect { progress ->
+                flow.collect { progress ->
                     when (progress) {
                         is LoadProgress.Info -> _uiState.update { it.copy(romInfo = progress.romInfo) }
                         is LoadProgress.SdatFound -> _uiState.update { state ->

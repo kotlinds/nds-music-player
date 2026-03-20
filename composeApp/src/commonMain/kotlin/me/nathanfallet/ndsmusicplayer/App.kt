@@ -1,11 +1,14 @@
 package me.nathanfallet.ndsmusicplayer
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeContentPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -20,15 +23,15 @@ import org.koin.compose.KoinApplication
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun App(initialRomBytes: ByteArray? = null) {
+fun App(initialFilePath: String? = null) {
     KoinApplication(application = { modules(appModule) }) {
         val viewModel = koinViewModel<NdsViewModel>()
-        if (initialRomBytes != null) {
+        if (initialFilePath != null) {
             LaunchedEffect(Unit) {
-                viewModel.loadRom(initialRomBytes)
+                viewModel.loadRomFromPath(initialFilePath)
             }
         }
-        MaterialTheme {
+        MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
             AppContent(viewModel)
         }
     }

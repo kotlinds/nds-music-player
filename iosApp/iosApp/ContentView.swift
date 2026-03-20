@@ -2,22 +2,17 @@ import ComposeApp
 import SwiftUI
 import UniformTypeIdentifiers
 
-// MARK: - Document type
+// MARK: - Document type (minimal — file reading happens in Kotlin)
 
 struct NdsDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.ndsRom] }
 
-    var data: Data
-
     init(configuration: ReadConfiguration) throws {
-        guard let fileData = configuration.file.regularFileContents else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
-        data = fileData
+        // File reading is handled by the Kotlin side via the file URL
     }
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: data)
+        FileWrapper(regularFileWithContents: Data())
     }
 }
 
@@ -28,10 +23,10 @@ extension UTType {
 // MARK: - Document view
 
 struct NdsDocumentView: View {
-    let document: NdsDocument
+    let filePath: String
 
     var body: some View {
-        ComposeView(romData: document.data)
+        ComposeView(filePath: filePath)
             .ignoresSafeArea()
     }
 }
@@ -39,15 +34,10 @@ struct NdsDocumentView: View {
 // MARK: - Compose bridge
 
 struct ComposeView: UIViewControllerRepresentable {
-    let romData: Data
+    let filePath: String
 
     func makeUIViewController(context: Context) -> UIViewController {
-        let bytes = [UInt8](romData)
-        let kotlinBytes = KotlinByteArray(size: Int32(bytes.count))
-        for (i, byte) in bytes.enumerated() {
-            kotlinBytes.set(index: Int32(i), value: Int8(bitPattern: byte))
-        }
-        return MainViewControllerKt.MainViewController(romData: kotlinBytes)
+        MainViewControllerKt.MainViewController(fileUrl: filePath)
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}

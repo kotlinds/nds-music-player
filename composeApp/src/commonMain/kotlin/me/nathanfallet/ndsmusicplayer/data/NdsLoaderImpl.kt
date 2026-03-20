@@ -7,7 +7,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.withContext
 import me.nathanfallet.ndsmusicplayer.domain.model.ConvertedTrack
 import me.nathanfallet.ndsmusicplayer.domain.model.LoadProgress
 import me.nathanfallet.ndsmusicplayer.domain.model.NdsRomInfo
@@ -21,7 +20,16 @@ class NdsLoaderImpl : NdsRepository {
     // SF2 is per-bank — cache by (sdatIndex, bankIndex) so it is only computed once
     private val sf2Cache = mutableMapOf<Pair<Int, Int>, ByteArray>()
 
-    override fun loadRom(bytes: ByteArray): Flow<LoadProgress> = flow {
+    override fun loadRom(bytes: ByteArray): Flow<LoadProgress> =
+        parseRom(bytes).flowOn(Dispatchers.Default)
+
+    override fun loadRomFromPath(path: String): Flow<LoadProgress> = flow {
+        val bytes = readFileBytes(path)
+        val inner = parseRom(bytes)
+        inner.collect { emit(it) }
+    }.flowOn(Dispatchers.Default)
+
+    private fun parseRom(bytes: ByteArray): Flow<LoadProgress> = flow {
         sdats.clear()
         sf2Cache.clear()
 
@@ -32,9 +40,8 @@ class NdsLoaderImpl : NdsRepository {
             when {
                 path.endsWith(".sdat") -> {
                     val archive = SdatArchive.unpack(data)
-                    val section = archive.toSection(path)
                     sdats.add(path to archive)
-                    emit(LoadProgress.SdatFound(section))
+                    emit(LoadProgress.SdatFound(archive.toSection(path)))
                 }
                 isNarc(data) -> {
                     val narcFiles = NarcArchive.unpackNamed(data)
@@ -42,26 +49,24 @@ class NdsLoaderImpl : NdsRepository {
                         if (name.endsWith(".sdat")) {
                             val archive = SdatArchive.unpack(inner)
                             val virtualPath = "$path/$name"
-                            val section = archive.toSection(virtualPath)
                             sdats.add(virtualPath to archive)
-                            emit(LoadProgress.SdatFound(section))
+                            emit(LoadProgress.SdatFound(archive.toSection(virtualPath)))
                         }
                     }
                 }
             }
         }
-    }.flowOn(Dispatchers.Default)
+    }
 
-    override suspend fun convertTrack(sdatIndex: Int, trackIndex: Int, loopCount: Int): ConvertedTrack =
-        withContext(Dispatchers.Default) {
-            val (_, archive) = sdats[sdatIndex]
-            val seq = archive.sequences[trackIndex]
-            val sf2 = sf2Cache.getOrPut(sdatIndex to seq.bank) { seq.toSf2(archive) }
-            ConvertedTrack(
-                midiBytes = seq.toMidi(loopCount),
-                sf2Bytes = sf2,
-            )
-        }
+    override suspend fun convertTrack(sdatIndex: Int, trackIndex: Int, loopCount: Int): ConvertedTrack {
+        val (_, archive) = sdats[sdatIndex]
+        val seq = archive.sequences[trackIndex]
+        val sf2 = sf2Cache.getOrPut(sdatIndex to seq.bank) { seq.toSf2(archive) }
+        return ConvertedTrack(
+            midiBytes = seq.toMidi(loopCount),
+            sf2Bytes = sf2,
+        )
+    }
 
     private fun SdatArchive.toSection(path: String) = SdatSection(
         path = path,
