@@ -1,49 +1,51 @@
 package me.nathanfallet.ndsmusicplayer
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeContentPadding
-import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import org.jetbrains.compose.resources.painterResource
-
-import ndsmusicplayer.composeapp.generated.resources.Res
-import ndsmusicplayer.composeapp.generated.resources.compose_multiplatform
+import me.nathanfallet.ndsmusicplayer.di.appModule
+import me.nathanfallet.ndsmusicplayer.presentation.NdsViewModel
+import me.nathanfallet.ndsmusicplayer.presentation.ui.HomeScreen
+import me.nathanfallet.ndsmusicplayer.presentation.ui.TrackListScreen
+import org.koin.compose.KoinApplication
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-@Preview
-fun App() {
-    MaterialTheme {
-        var showContent by remember { mutableStateOf(false) }
-        Column(
-            modifier = Modifier
-                .background(MaterialTheme.colorScheme.primaryContainer)
-                .safeContentPadding()
-                .fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Button(onClick = { showContent = !showContent }) {
-                Text("Click me!")
+fun App(initialRomBytes: ByteArray? = null) {
+    KoinApplication(application = { modules(appModule) }) {
+        val viewModel = koinViewModel<NdsViewModel>()
+        if (initialRomBytes != null) {
+            LaunchedEffect(Unit) {
+                viewModel.loadRom(initialRomBytes)
             }
-            AnimatedVisibility(showContent) {
-                val greeting = remember { Greeting().greet() }
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Image(painterResource(Res.drawable.compose_multiplatform), null)
-                    Text("Compose: $greeting")
-                }
-            }
+        }
+        MaterialTheme {
+            AppContent(viewModel)
+        }
+    }
+}
+
+@Composable
+private fun AppContent(viewModel: NdsViewModel) {
+    val state by viewModel.uiState.collectAsState()
+    Box(
+        modifier = Modifier.fillMaxSize().safeContentPadding(),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            state.isLoading -> CircularProgressIndicator()
+            state.error != null -> Text("Error: ${state.error}")
+            state.romInfo != null -> TrackListScreen(state, viewModel)
+            else -> HomeScreen(viewModel)
         }
     }
 }

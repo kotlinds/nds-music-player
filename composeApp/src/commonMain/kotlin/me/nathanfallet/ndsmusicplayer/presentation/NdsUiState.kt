@@ -1,0 +1,16 @@
+package me.nathanfallet.ndsmusicplayer.presentation
+
+import me.nathanfallet.ndsmusicplayer.domain.model.NdsRomInfo
+import me.nathanfallet.ndsmusicplayer.domain.model.PlaybackState
+import me.nathanfallet.ndsmusicplayer.domain.model.SdatSection
+import me.nathanfallet.ndsmusicplayer.domain.model.TrackSelection
+
+data class NdsUiState(
+    val romInfo: NdsRomInfo? = null,
+    val sdats: List<SdatSection> = emptyList(),
+    val selectedTrack: TrackSelection? = null,
+    val loopCount: Int = 2,
+    val playbackState: PlaybackState = PlaybackState.IDLE,
+    val isLoading: Boolean = false,
+    val error: String? = null,
+)

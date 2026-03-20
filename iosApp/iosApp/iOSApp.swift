@@ -3,8 +3,8 @@ import SwiftUI
 @main
 struct iOSApp: App {
     var body: some Scene {
-        WindowGroup {
-            ContentView()
+        DocumentGroup(viewing: NdsDocument.self) { file in
+            NdsDocumentView(document: file.document)
         }
     }
 }

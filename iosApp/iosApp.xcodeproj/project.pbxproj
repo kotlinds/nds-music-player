@@ -6,7 +6,12 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		6A6D7D952F6CCE84002714F2 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6A6D7D942F6CCE84002714F2 /* AVFoundation.framework */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
+		6A6D7D942F6CCE84002714F2 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
 		B671740ED3E0BC50FA5F02C3 /* ndsmusicplayer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ndsmusicplayer.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -41,6 +46,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				6A6D7D952F6CCE84002714F2 /* AVFoundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -52,8 +58,17 @@
 			children = (
 				8F27E58974E26D58703D48CD /* Configuration */,
 				5B1DC51FEF1CFB77EE1B622C /* iosApp */,
+				6A6D7D932F6CCE84002714F2 /* Frameworks */,
 				81B69C5A8EF81E8E30532D33 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		6A6D7D932F6CCE84002714F2 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				6A6D7D942F6CCE84002714F2 /* AVFoundation.framework */,
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 		81B69C5A8EF81E8E30532D33 /* Products */ = {
