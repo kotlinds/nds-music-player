@@ -1,0 +1,26 @@
+{
+  "IRDJ": {
+    "name": "Pocket Monsters - White 2 (Japan) (NDSi Enhanced)",
+    "mappings": "pokemon_bw_2.json"
+  },
+  "IRDK": {
+    "name": "Pocket Monsters - White 2 (Korea) (NDSi Enhanced)",
+    "mappings": "pokemon_bw_2.json"
+  },
+  "IRDO": {
+    "name": "Pokemon - White Version 2 (USA, Europe) (NDSi Enhanced)",
+    "mappings": "pokemon_bw_2.json"
+  },
+  "IREJ": {
+    "name": "Pocket Monsters - Black 2 (Japan) (NDSi Enhanced)",
+    "mappings": "pokemon_bw_2.json"
+  },
+  "IREK": {
+    "name": "Pocket Monsters - Black 2 (Korea) (NDSi Enhanced)",
+    "mappings": "pokemon_bw_2.json"
+  },
+  "IREO": {
+    "name": "Pokemon - Black Version 2 (USA, Europe) (NDSi Enhanced)",
+    "mappings": "pokemon_bw_2.json"
+  }
+}
