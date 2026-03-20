@@ -1,57 +1,40 @@
 package me.nathanfallet.ndsmusicplayer.presentation.ui
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import me.nathanfallet.ndsmusicplayer.presentation.NdsUiState
 import me.nathanfallet.ndsmusicplayer.presentation.NdsViewModel
+import me.nathanfallet.ndsmusicplayer.presentation.ui.components.SearchField
+import me.nathanfallet.ndsmusicplayer.presentation.ui.components.SdatSectionHeader
+import me.nathanfallet.ndsmusicplayer.presentation.ui.components.TrackRow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrackListScreen(state: NdsUiState, viewModel: NdsViewModel) {
-    val expanded = remember {
-        mutableStateMapOf<Int, Boolean>().apply {
-            state.sdats.indices.forEach { put(it, true) }
-        }
-    }
-    // Keep expanded map in sync as new SDATs arrive during progressive loading
+    val expanded = remember { mutableStateMapOf<Int, Boolean>() }
     state.sdats.indices.forEach { i -> if (!expanded.containsKey(i)) expanded[i] = true }
 
     var query by remember { mutableStateOf("") }
-    // Flat list of (sdatIndex, trackIndex) matching the query
     val searchResults = remember(query, state.sdats) {
         if (query.isBlank()) emptyList()
         else state.sdats.flatMapIndexed { sdatIndex, sdat ->
@@ -64,33 +47,34 @@ fun TrackListScreen(state: NdsUiState, viewModel: NdsViewModel) {
     Scaffold(
         topBar = {
             Column {
-                TopAppBar(title = {
-                    Column {
-                        Text(state.romInfo?.gameTitle ?: "")
-                        if (state.romInfo?.gameCode?.isNotEmpty() == true) {
-                            Text(state.romInfo.gameCode, style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                })
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("Search tracks…") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Default.Clear, contentDescription = "Clear")
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(state.romInfo?.gameTitle ?: "")
+                            if (state.romInfo?.gameCode?.isNotEmpty() == true) {
+                                Text(
+                                    state.romInfo.gameCode,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                     },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ),
+                )
+                SearchField(
+                    query = query,
+                    onQueryChange = { query = it },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
                 if (state.isRomLoading) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    )
                 }
             }
         },
@@ -99,77 +83,51 @@ fun TrackListScreen(state: NdsUiState, viewModel: NdsViewModel) {
                 PlayerBar(state, viewModel)
             }
         },
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
     ) { padding ->
         LazyColumn(contentPadding = padding) {
             if (query.isNotBlank()) {
-                itemsIndexed(searchResults, key = { _, item -> "search_${item.first}_${item.second}" }) { _, item ->
+                itemsIndexed(
+                    searchResults,
+                    key = { _, item -> "search_${item.first}_${item.second}" },
+                ) { _, item ->
                     val (sdatIndex, trackIndex, track) = item
                     val isSelected = state.selectedTrack?.sdatIndex == sdatIndex &&
                         state.selectedTrack.trackIndex == trackIndex
-                    val isConverting = isSelected && state.isConverting
-                    ListItem(
-                        headlineContent = { Text(track.name) },
-                        supportingContent = { Text(state.sdats[sdatIndex].path) },
-                        trailingContent = {
-                            if (isConverting) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                            } else {
-                                Text("#${track.index}")
-                            }
-                        },
-                        colors = if (isSelected)
-                            ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                        else
-                            ListItemDefaults.colors(),
-                        modifier = Modifier.clickable { viewModel.selectTrack(sdatIndex, trackIndex) },
+                    TrackRow(
+                        track = track,
+                        isSelected = isSelected,
+                        isConverting = isSelected && state.isConverting,
+                        subtitle = state.sdats[sdatIndex].path.substringAfterLast("/"),
+                        onClick = { viewModel.selectTrack(sdatIndex, trackIndex) },
                     )
-                    HorizontalDivider()
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             } else {
                 state.sdats.forEachIndexed { sdatIndex, sdat ->
                     item(key = "header_$sdatIndex") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { expanded[sdatIndex] = !(expanded[sdatIndex] ?: true) }
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = sdat.path,
-                                style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Icon(
-                                imageVector = if (expanded[sdatIndex] != false) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                contentDescription = null,
-                            )
-                        }
-                        HorizontalDivider()
+                        SdatSectionHeader(
+                            path = sdat.path,
+                            trackCount = sdat.tracks.size,
+                            expanded = expanded[sdatIndex] != false,
+                            onClick = { expanded[sdatIndex] = !(expanded[sdatIndex] ?: true) },
+                        )
                     }
-
                     if (expanded[sdatIndex] != false) {
-                        itemsIndexed(sdat.tracks, key = { trackIndex, _ -> "track_${sdatIndex}_$trackIndex" }) { trackIndex, track ->
+                        itemsIndexed(
+                            sdat.tracks,
+                            key = { trackIndex, _ -> "track_${sdatIndex}_$trackIndex" },
+                        ) { trackIndex, track ->
                             val isSelected = state.selectedTrack?.sdatIndex == sdatIndex &&
                                 state.selectedTrack.trackIndex == trackIndex
-                            val isConverting = isSelected && state.isConverting
-                            ListItem(
-                                headlineContent = { Text(track.name) },
-                                supportingContent = { Text("Vol: ${track.volume}") },
-                                trailingContent = {
-                                    if (isConverting) {
-                                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                                    } else {
-                                        Text("#${track.index}")
-                                    }
-                                },
-                                colors = if (isSelected)
-                                    ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                                else
-                                    ListItemDefaults.colors(),
-                                modifier = Modifier.clickable { viewModel.selectTrack(sdatIndex, trackIndex) },
+                            TrackRow(
+                                track = track,
+                                isSelected = isSelected,
+                                isConverting = isSelected && state.isConverting,
+                                onClick = { viewModel.selectTrack(sdatIndex, trackIndex) },
                             )
-                            HorizontalDivider()
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
                 }
