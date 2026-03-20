@@ -29,13 +29,16 @@ import platform.MediaPlayer.MPRemoteCommandHandlerStatusSuccess
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 actual class AudioPlayer {
 
+    private enum class State { IDLE, PLAYING, PAUSED }
+
     private var player: AVMIDIPlayer? = null
-    // Guards against the completion block firing on explicit stop/pause
-    @Volatile private var isActive = false
+    // Completion block fires on both natural end AND explicit stop() — use a 3-state
+    // guard so pause() (which also calls player.stop()) doesn't trigger onCompletion.
+    @Volatile private var state = State.IDLE
 
     actual fun play(midiBytes: ByteArray, sf2Bytes: ByteArray, onCompletion: () -> Unit) {
         stop()
-        isActive = true
+        state = State.PLAYING
         AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback, error = null)
 
         val tempDir = NSTemporaryDirectory()
@@ -60,9 +63,9 @@ actual class AudioPlayer {
         }
         player?.prepareToPlay()
         player?.play {
-            // Guard with isActive so stop/pause don't trigger onCompletion
-            if (isActive) {
-                isActive = false
+            // Only fire onCompletion on natural end (PLAYING), not after pause/stop
+            if (state == State.PLAYING) {
+                state = State.IDLE
                 NSOperationQueue.mainQueue.addOperationWithBlock {
                     onCompletion()
                 }
@@ -71,6 +74,7 @@ actual class AudioPlayer {
     }
 
     actual fun pause() {
+        state = State.PAUSED  // set BEFORE stop() so the completion block sees PAUSED
         player?.stop()
         MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo =
             MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo?.toMutableMap()?.apply {
@@ -79,6 +83,7 @@ actual class AudioPlayer {
     }
 
     actual fun resume() {
+        state = State.PLAYING  // set BEFORE play() so completion fires correctly after natural end
         player?.play(null)
         MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo =
             MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo?.toMutableMap()?.apply {
@@ -87,6 +92,7 @@ actual class AudioPlayer {
     }
 
     actual fun stop() {
+        state = State.IDLE  // set BEFORE stop() so the completion block sees IDLE
         player?.stop()
         player = null
         MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo = null

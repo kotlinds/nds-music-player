@@ -8,14 +8,15 @@ import javax.sound.midi.Synthesizer
 
 actual class AudioPlayer {
 
+    private enum class State { IDLE, PLAYING, PAUSED }
+
     private var synth: Synthesizer? = null
     private var sequencer: Sequencer? = null
-    // Guards against the completion callback firing on explicit stop/pause
-    @Volatile private var isActive = false
+    @Volatile private var state = State.IDLE
 
     actual fun play(midiBytes: ByteArray, sf2Bytes: ByteArray, onCompletion: () -> Unit) {
         stop()
-        isActive = true
+        state = State.PLAYING
         val soundbank = MidiSystem.getSoundbank(sf2Bytes.inputStream())
         synth = MidiSystem.getSynthesizer().also { s ->
             s.open()
@@ -27,10 +28,10 @@ actual class AudioPlayer {
             seq.transmitter.receiver = synth!!.receiver
             seq.sequence = MidiSystem.getSequence(midiBytes.inputStream())
             synth!!.channels.forEach { it.allSoundOff() }
-            // Type 47 = end-of-track meta event; guard with isActive so stop/pause don't trigger it
+            // Type 47 = end-of-track; only fire onCompletion on natural end (PLAYING), not after pause/stop
             seq.addMetaEventListener(MetaEventListener { event ->
-                if (event.type == 47 && isActive) {
-                    isActive = false
+                if (event.type == 47 && state == State.PLAYING) {
+                    state = State.IDLE
                     onCompletion()
                 }
             })
@@ -38,11 +39,17 @@ actual class AudioPlayer {
         }
     }
 
-    actual fun pause() { sequencer?.stop() }
-    actual fun resume() { sequencer?.start() }
+    actual fun pause() {
+        state = State.PAUSED  // set BEFORE stop() so the listener sees PAUSED
+        sequencer?.stop()
+    }
+    actual fun resume() {
+        state = State.PLAYING  // set BEFORE start() so completion fires correctly after natural end
+        sequencer?.start()
+    }
 
     actual fun stop() {
-        isActive = false  // clear before stopping so MetaEventListener won't fire onCompletion
+        state = State.IDLE  // set BEFORE stop() so the listener sees IDLE
         sequencer?.stop()
         sequencer?.close()
         sequencer = null
