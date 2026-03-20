@@ -66,7 +66,21 @@ class NdsViewModel(
         }
     }
 
+    // Public: called from UI / lock screen controls — shows error on failure
     fun selectTrack(sdatIndex: Int, trackIndex: Int) {
+        doSelectTrack(sdatIndex, trackIndex, autoSkipsLeft = 0)
+    }
+
+    // Called when a track finishes naturally — skips invalid tracks automatically
+    private fun onTrackCompleted() {
+        val state = _uiState.value
+        val current = state.selectedTrack ?: return
+        val totalTracks = state.sdats.sumOf { it.tracks.size }
+        adjacentTrack(state, current.sdatIndex, current.trackIndex, forward = true)
+            ?.let { (s, t) -> doSelectTrack(s, t, autoSkipsLeft = totalTracks) }
+    }
+
+    private fun doSelectTrack(sdatIndex: Int, trackIndex: Int, autoSkipsLeft: Int) {
         val state = _uiState.value
         val track = state.sdats.getOrNull(sdatIndex)?.tracks?.getOrNull(trackIndex) ?: return
         val loopCount = state.loopCount
@@ -85,17 +99,25 @@ class NdsViewModel(
                 val converted = convertTrackUseCase(sdatIndex, trackIndex, loopCount)
                 val romTitle = _uiState.value.romInfo?.gameTitle ?: ""
                 audioPlayer.play(converted.midiBytes, converted.sf2Bytes) {
-                    selectNextTrack()
+                    onTrackCompleted()
                 }
                 audioPlayer.updateNowPlaying(track.name, romTitle)
                 _uiState.update { it.copy(isConverting = false, playbackState = PlaybackState.PLAYING) }
             } catch (e: Throwable) {
-                _uiState.update {
-                    it.copy(
-                        isConverting = false,
-                        playbackState = PlaybackState.IDLE,
-                        trackError = e.message ?: "Failed to play track",
-                    )
+                if (autoSkipsLeft > 0) {
+                    // Auto-advance: silently skip to the next track
+                    val current = _uiState.value
+                    adjacentTrack(current, sdatIndex, trackIndex, forward = true)
+                        ?.let { (s, t) -> doSelectTrack(s, t, autoSkipsLeft - 1) }
+                        ?: _uiState.update { it.copy(isConverting = false, playbackState = PlaybackState.IDLE) }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isConverting = false,
+                            playbackState = PlaybackState.IDLE,
+                            trackError = e.message ?: "Failed to play track",
+                        )
+                    }
                 }
             }
         }
@@ -104,15 +126,17 @@ class NdsViewModel(
     fun selectNextTrack() {
         val state = _uiState.value
         val current = state.selectedTrack ?: return
+        val totalTracks = state.sdats.sumOf { it.tracks.size }
         adjacentTrack(state, current.sdatIndex, current.trackIndex, forward = true)
-            ?.let { (s, t) -> selectTrack(s, t) }
+            ?.let { (s, t) -> doSelectTrack(s, t, autoSkipsLeft = totalTracks) }
     }
 
     fun selectPreviousTrack() {
         val state = _uiState.value
         val current = state.selectedTrack ?: return
+        val totalTracks = state.sdats.sumOf { it.tracks.size }
         adjacentTrack(state, current.sdatIndex, current.trackIndex, forward = false)
-            ?.let { (s, t) -> selectTrack(s, t) }
+            ?.let { (s, t) -> doSelectTrack(s, t, autoSkipsLeft = totalTracks) }
     }
 
     private fun adjacentTrack(
