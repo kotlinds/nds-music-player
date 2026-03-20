@@ -16,14 +16,6 @@ kotlin {
         }
     }
 
-    targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget> {
-        compilations.all {
-            compileTaskProvider.configure {
-                compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes")
-            }
-        }
-    }
-
     listOf(
         iosArm64(),
         iosSimulatorArm64()
@@ -51,6 +43,7 @@ kotlin {
             implementation(libs.koin.compose)
             implementation(libs.koin.compose.viewmodel)
             implementation(libs.kotlinds)
+            implementation(libs.fluidsynth.kmp)
             implementation(libs.kotlinx.coroutines.core)
             implementation(compose.materialIconsExtended)
         }
