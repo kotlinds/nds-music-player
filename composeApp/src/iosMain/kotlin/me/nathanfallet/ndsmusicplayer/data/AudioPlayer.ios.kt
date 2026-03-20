@@ -3,37 +3,49 @@ package me.nathanfallet.ndsmusicplayer.data
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
-import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.AVFAudio.AVMIDIPlayer
 import platform.Foundation.NSData
 import platform.Foundation.NSError
+import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.create
 import platform.Foundation.writeToFile
+import platform.MediaPlayer.MPMediaItemPropertyArtist
+import platform.MediaPlayer.MPMediaItemPropertyTitle
+import platform.MediaPlayer.MPNowPlayingInfoCenter
+import platform.MediaPlayer.MPNowPlayingInfoPropertyPlaybackRate
+import platform.MediaPlayer.MPRemoteCommandCenter
+import platform.MediaPlayer.MPRemoteCommandHandlerStatusSuccess
 
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 actual class AudioPlayer {
 
     private var player: AVMIDIPlayer? = null
 
-    actual fun play(midiBytes: ByteArray, sf2Bytes: ByteArray) {
+    actual fun play(midiBytes: ByteArray, sf2Bytes: ByteArray, onCompletion: () -> Unit) {
         stop()
-        // Use .playback category so audio is heard even with the silent switch on
-        // and gets full CPU priority from the audio renderer
         AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback, error = null)
+
         val tempDir = NSTemporaryDirectory()
         val midiPath = "${tempDir}nds_track.mid"
         val sf2Path = "${tempDir}nds_bank.sf2"
 
-        midiBytes.usePinned { NSData.create(bytes = it.addressOf(0), length = midiBytes.size.toULong()).writeToFile(midiPath, atomically = true) }
-        sf2Bytes.usePinned { NSData.create(bytes = it.addressOf(0), length = sf2Bytes.size.toULong()).writeToFile(sf2Path, atomically = true) }
+        midiBytes.usePinned {
+            NSData.create(bytes = it.addressOf(0), length = midiBytes.size.toULong())
+                .writeToFile(midiPath, atomically = true)
+        }
+        sf2Bytes.usePinned {
+            NSData.create(bytes = it.addressOf(0), length = sf2Bytes.size.toULong())
+                .writeToFile(sf2Path, atomically = true)
+        }
 
         val midiUrl = NSURL.fileURLWithPath(midiPath)
         val sf2Url = NSURL.fileURLWithPath(sf2Path)
@@ -43,23 +55,70 @@ actual class AudioPlayer {
             player = AVMIDIPlayer(contentsOfURL = midiUrl, soundBankURL = sf2Url, error = errorPtr.ptr)
         }
         player?.prepareToPlay()
-        player?.play(null)
+        player?.play {
+            // Dispatch to main thread so the ViewModel state update is safe
+            NSOperationQueue.mainQueue.addOperationWithBlock {
+                onCompletion()
+            }
+        }
     }
 
     actual fun pause() {
         player?.stop()
+        MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo =
+            MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo?.toMutableMap()?.apply {
+                set(MPNowPlayingInfoPropertyPlaybackRate, 0.0)
+            }
     }
 
     actual fun resume() {
         player?.play(null)
+        MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo =
+            MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo?.toMutableMap()?.apply {
+                set(MPNowPlayingInfoPropertyPlaybackRate, 1.0)
+            }
     }
 
     actual fun stop() {
         player?.stop()
         player = null
+        MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo = null
     }
 
     actual fun release() {
         stop()
+    }
+
+    actual fun updateNowPlaying(trackName: String, artistName: String) {
+        MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo = mapOf(
+            MPMediaItemPropertyTitle to trackName,
+            MPMediaItemPropertyArtist to artistName,
+            MPNowPlayingInfoPropertyPlaybackRate to 1.0,
+        )
+    }
+
+    actual fun configureRemoteControls(
+        onPlay: () -> Unit,
+        onPause: () -> Unit,
+        onNext: () -> Unit,
+        onPrevious: () -> Unit,
+    ) {
+        val center = MPRemoteCommandCenter.sharedCommandCenter()
+        center.playCommand.addTargetWithHandler { _ ->
+            NSOperationQueue.mainQueue.addOperationWithBlock { onPlay() }
+            MPRemoteCommandHandlerStatusSuccess
+        }
+        center.pauseCommand.addTargetWithHandler { _ ->
+            NSOperationQueue.mainQueue.addOperationWithBlock { onPause() }
+            MPRemoteCommandHandlerStatusSuccess
+        }
+        center.nextTrackCommand.addTargetWithHandler { _ ->
+            NSOperationQueue.mainQueue.addOperationWithBlock { onNext() }
+            MPRemoteCommandHandlerStatusSuccess
+        }
+        center.previousTrackCommand.addTargetWithHandler { _ ->
+            NSOperationQueue.mainQueue.addOperationWithBlock { onPrevious() }
+            MPRemoteCommandHandlerStatusSuccess
+        }
     }
 }

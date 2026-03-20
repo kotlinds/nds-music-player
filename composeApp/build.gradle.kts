@@ -31,7 +31,7 @@ kotlin {
         iosTarget.binaries.framework {
             baseName = "ComposeApp"
             isStatic = true
-            linkerOpts("-framework", "AVFoundation")
+            linkerOpts("-framework", "AVFoundation", "-framework", "MediaPlayer")
         }
     }
 

@@ -28,6 +28,15 @@ class NdsViewModel(
     private var loadJob: Job? = null
     private var conversionJob: Job? = null
 
+    init {
+        audioPlayer.configureRemoteControls(
+            onPlay = ::resume,
+            onPause = ::pause,
+            onNext = ::selectNextTrack,
+            onPrevious = ::selectPreviousTrack,
+        )
+    }
+
     fun loadRom(bytes: ByteArray) {
         collectLoadFlow(loadRomUseCase(bytes))
     }
@@ -58,8 +67,9 @@ class NdsViewModel(
     }
 
     fun selectTrack(sdatIndex: Int, trackIndex: Int) {
-        val track = _uiState.value.sdats.getOrNull(sdatIndex)?.tracks?.getOrNull(trackIndex) ?: return
-        val loopCount = _uiState.value.loopCount
+        val state = _uiState.value
+        val track = state.sdats.getOrNull(sdatIndex)?.tracks?.getOrNull(trackIndex) ?: return
+        val loopCount = state.loopCount
         audioPlayer.stop()
         conversionJob?.cancel()
         _uiState.update {
@@ -72,12 +82,46 @@ class NdsViewModel(
         conversionJob = viewModelScope.launch {
             try {
                 val converted = convertTrackUseCase(sdatIndex, trackIndex, loopCount)
-                audioPlayer.play(converted.midiBytes, converted.sf2Bytes)
+                val romTitle = _uiState.value.romInfo?.gameTitle ?: ""
+                audioPlayer.play(converted.midiBytes, converted.sf2Bytes) {
+                    selectNextTrack()
+                }
+                audioPlayer.updateNowPlaying(track.name, romTitle)
                 _uiState.update { it.copy(isConverting = false, playbackState = PlaybackState.PLAYING) }
             } catch (e: Throwable) {
                 _uiState.update { it.copy(isConverting = false, error = e.message ?: "Failed to convert track") }
             }
         }
+    }
+
+    fun selectNextTrack() {
+        val state = _uiState.value
+        val current = state.selectedTrack ?: return
+        adjacentTrack(state, current.sdatIndex, current.trackIndex, forward = true)
+            ?.let { (s, t) -> selectTrack(s, t) }
+    }
+
+    fun selectPreviousTrack() {
+        val state = _uiState.value
+        val current = state.selectedTrack ?: return
+        adjacentTrack(state, current.sdatIndex, current.trackIndex, forward = false)
+            ?.let { (s, t) -> selectTrack(s, t) }
+    }
+
+    private fun adjacentTrack(
+        state: NdsUiState,
+        sdatIndex: Int,
+        trackIndex: Int,
+        forward: Boolean,
+    ): Pair<Int, Int>? {
+        var s = sdatIndex
+        var t = trackIndex + if (forward) 1 else -1
+        while (s in state.sdats.indices) {
+            val tracks = state.sdats[s].tracks
+            if (t in tracks.indices) return s to t
+            if (forward) { s++; t = 0 } else { s--; t = state.sdats.getOrNull(s)?.tracks?.lastIndex ?: -1 }
+        }
+        return null
     }
 
     fun setLoopCount(count: Int) {
