@@ -1,25 +1,28 @@
 package me.nathanfallet.ndsmusicplayer.presentation.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -37,17 +40,24 @@ fun TrackListScreen(state: NdsUiState, viewModel: NdsViewModel) {
             state.sdats.indices.forEach { put(it, true) }
         }
     }
+    // Keep expanded map in sync as new SDATs arrive during progressive loading
+    state.sdats.indices.forEach { i -> if (!expanded.containsKey(i)) expanded[i] = true }
 
     Scaffold(
         topBar = {
-            TopAppBar(title = {
-                Column {
-                    Text(state.romInfo?.gameTitle ?: "")
-                    if (state.romInfo?.gameCode?.isNotEmpty() == true) {
-                        Text(state.romInfo.gameCode, style = MaterialTheme.typography.labelSmall)
+            Column {
+                TopAppBar(title = {
+                    Column {
+                        Text(state.romInfo?.gameTitle ?: "")
+                        if (state.romInfo?.gameCode?.isNotEmpty() == true) {
+                            Text(state.romInfo.gameCode, style = MaterialTheme.typography.labelSmall)
+                        }
                     }
+                })
+                if (state.isRomLoading) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
-            })
+            }
         },
         bottomBar = {
             if (state.selectedTrack != null) {
@@ -57,7 +67,6 @@ fun TrackListScreen(state: NdsUiState, viewModel: NdsViewModel) {
     ) { padding ->
         LazyColumn(contentPadding = padding) {
             state.sdats.forEachIndexed { sdatIndex, sdat ->
-                // Section header
                 item(key = "header_$sdatIndex") {
                     Row(
                         modifier = Modifier
@@ -79,15 +88,21 @@ fun TrackListScreen(state: NdsUiState, viewModel: NdsViewModel) {
                     HorizontalDivider()
                 }
 
-                // Tracks (visible only if section expanded)
                 if (expanded[sdatIndex] != false) {
                     itemsIndexed(sdat.tracks, key = { trackIndex, _ -> "track_${sdatIndex}_$trackIndex" }) { trackIndex, track ->
                         val isSelected = state.selectedTrack?.sdatIndex == sdatIndex &&
                             state.selectedTrack.trackIndex == trackIndex
+                        val isConverting = isSelected && state.isConverting
                         ListItem(
                             headlineContent = { Text(track.name) },
                             supportingContent = { Text("Vol: ${track.volume}") },
-                            trailingContent = { Text("#${track.index}") },
+                            trailingContent = {
+                                if (isConverting) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Text("#${track.index}")
+                                }
+                            },
                             colors = if (isSelected)
                                 ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.primaryContainer)
                             else

@@ -2,12 +2,14 @@ package me.nathanfallet.ndsmusicplayer.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.nathanfallet.ndsmusicplayer.data.AudioPlayer
+import me.nathanfallet.ndsmusicplayer.domain.model.LoadProgress
 import me.nathanfallet.ndsmusicplayer.domain.model.PlaybackState
 import me.nathanfallet.ndsmusicplayer.domain.model.TrackSelection
 import me.nathanfallet.ndsmusicplayer.domain.usecase.ConvertTrackUseCase
@@ -22,20 +24,26 @@ class NdsViewModel(
     private val _uiState = MutableStateFlow(NdsUiState())
     val uiState: StateFlow<NdsUiState> = _uiState.asStateFlow()
 
+    private var loadJob: Job? = null
+    private var conversionJob: Job? = null
+
     fun loadRom(bytes: ByteArray) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            _uiState.update { it.copy(isRomLoading = true, error = null, romInfo = null, sdats = emptyList()) }
             try {
-                val result = loadRomUseCase(bytes)
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        romInfo = result.romInfo,
-                        sdats = result.sdats,
-                    )
+                loadRomUseCase(bytes).collect { progress ->
+                    when (progress) {
+                        is LoadProgress.Info -> _uiState.update { it.copy(romInfo = progress.romInfo) }
+                        is LoadProgress.SdatFound -> _uiState.update { state ->
+                            state.copy(sdats = state.sdats + progress.section)
+                        }
+                    }
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, error = e.message ?: "Failed to load ROM") }
+                _uiState.update { it.copy(error = e.message ?: "Failed to load ROM") }
+            } finally {
+                _uiState.update { it.copy(isRomLoading = false) }
             }
         }
     }
@@ -44,20 +52,21 @@ class NdsViewModel(
         val track = _uiState.value.sdats.getOrNull(sdatIndex)?.tracks?.getOrNull(trackIndex) ?: return
         val loopCount = _uiState.value.loopCount
         audioPlayer.stop()
+        conversionJob?.cancel()
         _uiState.update {
             it.copy(
                 selectedTrack = TrackSelection(sdatIndex, trackIndex, track.name),
                 playbackState = PlaybackState.IDLE,
-                isLoading = true,
+                isConverting = true,
             )
         }
-        viewModelScope.launch {
+        conversionJob = viewModelScope.launch {
             try {
                 val converted = convertTrackUseCase(sdatIndex, trackIndex, loopCount)
                 audioPlayer.play(converted.midiBytes, converted.sf2Bytes)
-                _uiState.update { it.copy(isLoading = false, playbackState = PlaybackState.PLAYING) }
+                _uiState.update { it.copy(isConverting = false, playbackState = PlaybackState.PLAYING) }
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, error = e.message ?: "Failed to convert track") }
+                _uiState.update { it.copy(isConverting = false, error = e.message ?: "Failed to convert track") }
             }
         }
     }

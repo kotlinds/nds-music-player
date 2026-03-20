@@ -37,15 +37,22 @@ fun App(initialRomBytes: ByteArray? = null) {
 @Composable
 private fun AppContent(viewModel: NdsViewModel) {
     val state by viewModel.uiState.collectAsState()
-    Box(
-        modifier = Modifier.fillMaxSize().safeContentPadding(),
-        contentAlignment = Alignment.Center,
-    ) {
-        when {
-            state.isLoading -> CircularProgressIndicator()
-            state.error != null -> Text("Error: ${state.error}")
-            state.romInfo != null -> TrackListScreen(state, viewModel)
-            else -> HomeScreen(viewModel)
+    when {
+        state.error != null -> Box(
+            modifier = Modifier.fillMaxSize().safeContentPadding(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Error: ${state.error}")
         }
+        // Show track list as soon as romInfo is available, even while still loading more SDATs
+        state.romInfo != null -> TrackListScreen(state, viewModel)
+        // Show full-screen spinner only on initial ROM load before any data arrives
+        state.isRomLoading -> Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator()
+        }
+        else -> HomeScreen(viewModel)
     }
 }

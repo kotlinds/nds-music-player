@@ -11,6 +11,7 @@ data class NdsUiState(
     val selectedTrack: TrackSelection? = null,
     val loopCount: Int = 2,
     val playbackState: PlaybackState = PlaybackState.IDLE,
-    val isLoading: Boolean = false,
+    val isRomLoading: Boolean = false,
+    val isConverting: Boolean = false,
     val error: String? = null,
 )

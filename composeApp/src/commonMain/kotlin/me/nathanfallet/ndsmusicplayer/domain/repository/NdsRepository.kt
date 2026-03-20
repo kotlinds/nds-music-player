@@ -1,11 +1,10 @@
 package me.nathanfallet.ndsmusicplayer.domain.repository
 
+import kotlinx.coroutines.flow.Flow
 import me.nathanfallet.ndsmusicplayer.domain.model.ConvertedTrack
-import me.nathanfallet.ndsmusicplayer.domain.model.NdsRomInfo
-import me.nathanfallet.ndsmusicplayer.domain.model.SdatSection
+import me.nathanfallet.ndsmusicplayer.domain.model.LoadProgress
 
 interface NdsRepository {
-    suspend fun loadRom(bytes: ByteArray): NdsRomInfo
-    fun getSdats(): List<SdatSection>
+    fun loadRom(bytes: ByteArray): Flow<LoadProgress>
     suspend fun convertTrack(sdatIndex: Int, trackIndex: Int, loopCount: Int): ConvertedTrack
 }

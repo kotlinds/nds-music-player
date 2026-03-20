@@ -5,15 +5,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.BottomAppBar
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +46,6 @@ fun PlayerBar(state: NdsUiState, viewModel: NdsViewModel) {
                 )
             }
 
-            // Loop count stepper
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { viewModel.setLoopCount(state.loopCount - 1) }) {
                     Text("−")
@@ -55,18 +56,21 @@ fun PlayerBar(state: NdsUiState, viewModel: NdsViewModel) {
                 }
             }
 
-            // Playback controls
             Row {
-                when (state.playbackState) {
-                    PlaybackState.PLAYING -> IconButton(onClick = viewModel::pause) {
+                when {
+                    state.isConverting -> CircularProgressIndicator(modifier = Modifier.size(24.dp).padding(4.dp), strokeWidth = 2.dp)
+                    state.playbackState == PlaybackState.PLAYING -> IconButton(onClick = viewModel::pause) {
                         Icon(Icons.Default.Pause, contentDescription = "Pause")
                     }
-                    PlaybackState.PAUSED -> IconButton(onClick = viewModel::resume) {
+                    state.playbackState == PlaybackState.PAUSED -> IconButton(onClick = viewModel::resume) {
                         Icon(Icons.Default.PlayArrow, contentDescription = "Resume")
                     }
-                    PlaybackState.IDLE -> {}
+                    else -> {}
                 }
-                IconButton(onClick = viewModel::stop, enabled = state.playbackState != PlaybackState.IDLE) {
+                IconButton(
+                    onClick = viewModel::stop,
+                    enabled = state.playbackState != PlaybackState.IDLE || state.isConverting,
+                ) {
                     Icon(Icons.Default.Stop, contentDescription = "Stop")
                 }
             }
