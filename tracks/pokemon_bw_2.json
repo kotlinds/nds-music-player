@@ -1,10 +1,46 @@
 {
   "swan_sound_data.sdat": {
     "en": {
-      "SEQ_BGM_T_01": "Nuvema Town"
+      "SEQ_BGM_T_01": "Nuvema Town",
+      "SEQ_BGM_T_02": "Accumula Town",
+      "SEQ_BGM_T_03": "Anville Town",
+      "SEQ_BGM_T_04": "Lacunosa Town",
+      "SEQ_BGM_T_05_SP": "Undella Town (Spring)",
+      "SEQ_BGM_T_05_SU": "Undella Town (Summer)",
+      "SEQ_BGM_T_05_AU": "Undella Town (Autumn)",
+      "SEQ_BGM_T_05_WI": "Undella Town (Winter)",
+      "SEQ_BGM_C_01": "Striaton City",
+      "SEQ_BGM_C_02": "Nacrene City",
+      "SEQ_BGM_C_03": "Castelia City",
+      "SEQ_BGM_C_04": "Nimbasa City",
+      "SEQ_BGM_SW_C_5_NEW": "Driftveil City",
+      "SEQ_BGM_C_06": "Mistralton City",
+      "SEQ_BGM_C_07": "Icirrus City",
+      "SEQ_BGM_C_08_B": "Opelucid City (Black)",
+      "SEQ_BGM_C_08_W": "Opelucid City (White)",
+      "SEQ_BGM_C_10_B": "Black City",
+      "SEQ_BGM_C_10_W": "White Forest"
     },
     "fr": {
-      "SEQ_BGM_T_01": "Renouet"
+      "SEQ_BGM_T_01": "Renouet",
+      "SEQ_BGM_T_02": "Arabelle",
+      "SEQ_BGM_T_03": "Rotombourg",
+      "SEQ_BGM_T_04": "Entrelasque",
+      "SEQ_BGM_T_05_SP": "Vaguelone (Printemps)",
+      "SEQ_BGM_T_05_SU": "Vaguelone (Été)",
+      "SEQ_BGM_T_05_AU": "Vaguelone (Automne)",
+      "SEQ_BGM_T_05_WI": "Vaguelone (Hiver)",
+      "SEQ_BGM_C_01": "Ogoesse",
+      "SEQ_BGM_C_02": "Maillard",
+      "SEQ_BGM_C_03": "Volucité",
+      "SEQ_BGM_C_04": "Méanville",
+      "SEQ_BGM_SW_C_5_NEW": "Port Yoneuve",
+      "SEQ_BGM_C_06": "Parsemille",
+      "SEQ_BGM_C_07": "Flocombe",
+      "SEQ_BGM_C_08_B": "Janusia (Noir)",
+      "SEQ_BGM_C_08_W": "Janusia (Blanc)",
+      "SEQ_BGM_C_10_B": "Ville Noire",
+      "SEQ_BGM_C_10_W": "Forêt Blanche"
     }
   }
 }
