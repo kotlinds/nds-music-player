@@ -1,6 +1,6 @@
 [versions]
 agp = "8.11.2"
-fluidsynth-kmp = "1.0.0"
+fluidsynth-kmp = "1.1.0"
 koin = "4.2.0"
 kotlinds = "1.2.1"
 ktor = "3.4.1"

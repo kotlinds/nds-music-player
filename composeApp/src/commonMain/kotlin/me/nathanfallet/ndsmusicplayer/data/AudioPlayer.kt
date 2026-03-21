@@ -1,15 +1,24 @@
 package me.nathanfallet.ndsmusicplayer.data
 
+import dev.kotlinds.fluidsynthkmp.AudioConfig
+import dev.kotlinds.fluidsynthkmp.Interpolation
 import dev.kotlinds.fluidsynthkmp.MidiFilePlayer
 import kotlin.concurrent.Volatile
 
 class AudioPlayer {
-
     private enum class State { IDLE, PLAYING, PAUSED }
 
-    @Volatile private var state = State.IDLE
+    @Volatile
+    private var state = State.IDLE
     private var player: MidiFilePlayer? = null
     private var sessionCounter = 0
+
+    private val config = AudioConfig(
+        sampleRate = 32000, // Matching the NDS's sample rate for authenticity.
+        interpolation = Interpolation.HIGH, // Higher interpolation for better audio quality.
+        periodSize = 128,
+        periods = 3,
+    )
 
     fun play(midiBytes: ByteArray, sf2Bytes: ByteArray, onCompletion: () -> Unit) {
         stop()
@@ -20,7 +29,7 @@ class AudioPlayer {
         val sf2Path = platformWriteTempFile("nds_bank_$session.sf2", sf2Bytes)
         val midiPath = platformWriteTempFile("nds_track_$session.mid", midiBytes)
 
-        player = MidiFilePlayer(soundFontPath = sf2Path, midiPath = midiPath)
+        player = MidiFilePlayer(soundFontPath = sf2Path, midiPath = midiPath, config = config)
         player?.play {
             if (state == State.PLAYING) {
                 state = State.IDLE
@@ -46,7 +55,9 @@ class AudioPlayer {
         player = null
     }
 
-    fun release() { stop() }
+    fun release() {
+        stop()
+    }
 
     fun updateNowPlaying(trackName: String, artistName: String) =
         platformUpdateNowPlaying(trackName, artistName)
