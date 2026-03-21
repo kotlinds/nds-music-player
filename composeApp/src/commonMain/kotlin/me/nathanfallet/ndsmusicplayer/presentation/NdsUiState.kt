@@ -17,6 +17,8 @@ data class NdsUiState(
     val trackError: String? = null,  // per-track playback error — shown inline
     val mappedGameTitle: String? = null,
     val trackMappings: Map<String, Map<String, String>>? = null,
+    val playbackTick: Long = 0,
+    val durationTicks: Long = 0,
 ) {
     // Community-provided title when available, falling back to the ROM header title
     val gameTitle: String get() = mappedGameTitle ?: romInfo?.gameTitle ?: ""

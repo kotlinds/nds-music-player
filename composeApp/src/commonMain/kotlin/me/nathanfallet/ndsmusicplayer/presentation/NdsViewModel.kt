@@ -3,6 +3,8 @@ package me.nathanfallet.ndsmusicplayer.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +31,7 @@ class NdsViewModel(
 
     private var loadJob: Job? = null
     private var conversionJob: Job? = null
+    private var progressJob: Job? = null
 
     init {
         audioPlayer.configureRemoteControls(
@@ -100,6 +103,7 @@ class NdsViewModel(
         val state = _uiState.value
         val track = state.sdats.getOrNull(sdatIndex)?.tracks?.getOrNull(trackIndex) ?: return
         val loopCount = state.loopCount
+        progressJob?.cancel()
         audioPlayer.stop()
         conversionJob?.cancel()
         _uiState.update {
@@ -122,6 +126,7 @@ class NdsViewModel(
                 }
                 audioPlayer.updateNowPlaying(displayName, romTitle)
                 _uiState.update { it.copy(isConverting = false, playbackState = PlaybackState.PLAYING) }
+                startProgressPolling()
             } catch (e: Throwable) {
                 if (autoSkipsLeft > 0) {
                     // Auto-advance: silently skip to the next track
@@ -174,11 +179,32 @@ class NdsViewModel(
         return null
     }
 
+    private fun startProgressPolling() {
+        progressJob?.cancel()
+        progressJob = viewModelScope.launch {
+            while (isActive) {
+                _uiState.update {
+                    it.copy(
+                        playbackTick = audioPlayer.currentTick,
+                        durationTicks = audioPlayer.durationTicks,
+                    )
+                }
+                delay(200)
+            }
+        }
+    }
+
+    fun seekTo(tick: Long) {
+        audioPlayer.seekTo(tick)
+        _uiState.update { it.copy(playbackTick = tick) }
+    }
+
     fun setLoopCount(count: Int) {
         _uiState.update { it.copy(loopCount = count.coerceAtLeast(1)) }
     }
 
     fun pause() {
+        progressJob?.cancel()
         audioPlayer.pause()
         _uiState.update { it.copy(playbackState = PlaybackState.PAUSED) }
     }
@@ -186,11 +212,13 @@ class NdsViewModel(
     fun resume() {
         audioPlayer.resume()
         _uiState.update { it.copy(playbackState = PlaybackState.PLAYING) }
+        startProgressPolling()
     }
 
     fun stop() {
+        progressJob?.cancel()
         audioPlayer.stop()
-        _uiState.update { it.copy(playbackState = PlaybackState.IDLE) }
+        _uiState.update { it.copy(playbackState = PlaybackState.IDLE, playbackTick = 0, durationTicks = 0) }
     }
 
     override fun onCleared() {

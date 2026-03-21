@@ -55,6 +55,11 @@ class AudioPlayer {
         player = null
     }
 
+    val currentTick: Long get() = player?.currentTick ?: 0
+    val durationTicks: Long get() = player?.durationTicks ?: 0
+
+    fun seekTo(tick: Long) { player?.seekTo(tick) }
+
     fun release() {
         stop()
     }

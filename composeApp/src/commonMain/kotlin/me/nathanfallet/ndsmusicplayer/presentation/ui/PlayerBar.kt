@@ -1,11 +1,15 @@
 package me.nathanfallet.ndsmusicplayer.presentation.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -18,23 +22,48 @@ import me.nathanfallet.ndsmusicplayer.presentation.NdsViewModel
 
 @Composable
 fun PlayerBar(state: NdsUiState, viewModel: NdsViewModel) {
+    var isDragging by remember { mutableStateOf(false) }
+    var dragValue by remember { mutableFloatStateOf(0f) }
+    val progress = if (state.durationTicks > 0)
+        (state.playbackTick.toFloat() / state.durationTicks.toFloat()).coerceIn(0f, 1f)
+    else 0f
+
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 8.dp,
         tonalElevation = 4.dp,
     ) {
-        // Top accent line
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(2.dp)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
-        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .windowInsetsPadding(WindowInsets.navigationBars),
+        ) {
+            // Seekable progress bar
+            Slider(
+                value = if (isDragging) dragValue else progress,
+                onValueChange = { isDragging = true; dragValue = it },
+                onValueChangeFinished = {
+                    viewModel.seekTo((dragValue * state.durationTicks).toLong())
+                    isDragging = false
+                },
+                enabled = state.durationTicks > 0 && !state.isConverting,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp)
+                    .height(24.dp),
+                colors = SliderDefaults.colors(
+                    thumbColor = MaterialTheme.colorScheme.primary,
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    disabledThumbColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                    disabledActiveTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                ),
+            )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 10.dp),
         ) {
             // Row 1: track info
             val trackDisplayName = state.selectedTrack?.let { sel ->
@@ -178,6 +207,7 @@ fun PlayerBar(state: NdsUiState, viewModel: NdsViewModel) {
                     }
                 }
             }
+        }
         }
     }
 }
